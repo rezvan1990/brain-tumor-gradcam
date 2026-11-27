@@ -145,15 +145,72 @@ python run.py --resume   # reuse outputs/*.pt and recompute the metrics
 Layout:
 
 ```
-configs/default.yaml    seed, split, epochs
-braintumor/             data, U-Net, losses, Grad-CAM, training
-run.py                  entry point
-tests/test_core.py      Dice, splits, both CAM formulas
-results/                metrics, history, patient split
-assets/                 the figures above
+configs/default.yaml       seed, split, epochs
+braintumor/                training, inference, API helpers
+run.py                     training entry point
+app.py                     Gradio demo (Hugging Face Spaces entry)
+dashboard.py               Streamlit review list
+Dockerfile                 API image
+docker-compose.yml         API and dashboard
+results/                   metrics, history, patient split, inference time
+assets/                    figures, including the architecture diagram
 ```
 
-Weights and scans are gitignored.
+Weights and scans are gitignored. GitHub Actions (`.github/workflows/ci.yml`) runs Ruff and pytest. The tests use synthetic images and a fake network, not the 147 scans.
+
+## API, demo, and review queue
+
+Not for clinical use. The service below is a way to look at one slice. It is not a device.
+
+```mermaid
+flowchart LR
+  subgraph train [Offline]
+    D[UPenn-GBM NIfTI] --> S[Patient split and slices]
+    S --> M[U-Net and classifier]
+    M --> C[Local checkpoints]
+  end
+  C --> P[POST /predict or Gradio]
+  P --> R[Mask, Grad-CAM, parametric ml]
+  R --> Q[(Review SQLite)]
+  Q --> V[Streamlit dashboard]
+  R --> F{Flag?}
+  F -->|yes| A[Webhook, email, or log]
+```
+
+![Same flow as the diagram above](assets/architecture.png)
+
+`/health` reports whether `outputs/seg_all.pt` and `outputs/classifier.pt` loaded. `/predict` takes four grayscale images (T1, T1ce, T2, FLAIR) and returns a color mask PNG, a Grad-CAM overlay PNG, the classifier probability, and a slice volume. The volume is pixels × spacing² × thickness / 1000. The default spacing is 240/128 mm and the default thickness is 1 mm, because UPenn-GBM is 1 mm and the network input is 128. Pass other values if that assumption is wrong. It is the volume of one resized slice, not a measured whole-tumor volume.
+
+A slice is flagged when the predicted whole-tumor pixel fraction is at least `FLAG_TUMOR_FRACTION` (default 0.05). That cutoff is a review-queue setting. It was not fit on the test set, and it is not a diagnosis. If `ALERT_WEBHOOK_URL` is set, a flagged slice POSTs JSON there. If `ALERT_SMTP_HOST` and `ALERT_EMAIL_TO` are set, it also sends mail. If those are unset or the send fails, the event is appended to `outputs/alerts.log`.
+
+```bash
+pip install -r requirements.txt -r requirements-serve.txt
+uvicorn braintumor.api:app --host 0.0.0.0 --port 8000
+streamlit run dashboard.py
+python app.py
+```
+
+Docker Compose runs the API on port 8000 and the dashboard on port 8501, with `./outputs` mounted read-only at `/models`:
+
+```bash
+docker compose up --build
+```
+
+The image was not built in the environment that trained the model. Docker is not installed there. The Compose file is what that command uses.
+
+### Hugging Face Spaces
+
+`app.py` exposes `demo` for a Gradio Space. Instructions, including the Space README header, are in `spaces/README.md`. I did not deploy a Space: this run has no Hugging Face user token. The app starts without weights and says the two checkpoints are missing until you place `seg_all.pt` and `classifier.pt` in `CHECKPOINT_DIR`. Those files are not in git.
+
+### Inference time, and a parametric time-saved sketch
+
+I timed `Predictor.predict` on 20 tumor slices spread through the extracted cache (train, validation, and test; timing only, not an accuracy run), using the trained checkpoints, PyTorch 2.15.0+cpu, 4 threads, after 3 warmup slices. Wall clock median **0.0151 s** (mean 0.0153 s, range 0.0140–0.0165 s). That includes the U-Net, the classifier, and both CAM maps. It excludes PNG encoding, the database, and alerts. The unrounded record is `results/inference_time.json`.
+
+The dashboard has a form for a time-saved sketch:
+
+`n_scans × slices_per_scan × (assumed minutes per slice − 0.0151/60)`
+
+The 0.0151 s term is the median above. The minutes-per-slice term is whatever you type. This repository did not measure how long a person spends on a scan, and the form is not a clinical time-and-motion result. Leaving the assumption at 0 makes the estimate negative, which is the right behavior.
 
 ## What I added
 
@@ -165,7 +222,7 @@ The explanation score compares Grad-CAM and Grad-CAM++ to the expert mask on a c
 
 ## Limitations
 
-Not for clinical use. One institution, glioblastoma only, 147 expert masks. Slices are 128×128 and every other tumor slice, so the Dice is not a full-volume score and should not be compared with 3D BraTS entries. The U-Net is small and the training budget is a few minutes per model on CPU. NCR Dice varies a lot across patients. The slice task is easy (most slices contain tumor), and a high AUROC is not a claim about diagnosis. Grad-CAM explains that classifier; it is not evidence about how a radiologist reads the scan, and the maps are wider than the tumor. Each ablation is a single run. The UPenn clinical table (MGMT, IDH, survival) is in the source release and I did not use it.
+Not for clinical use. That includes the API, the Gradio app, the dashboard, the flag rule, and any webhook or email the flag sends. One institution, glioblastoma only, 147 expert masks. Slices are 128×128 and every other tumor slice, so the Dice is not a full-volume score and should not be compared with 3D BraTS entries. The U-Net is small and the training budget is a few minutes per model on CPU. NCR Dice varies a lot across patients. The slice task is easy (most slices contain tumor), and a high AUROC is not a claim about diagnosis. Grad-CAM explains that classifier; it is not evidence about how a radiologist reads the scan, and the maps are wider than the tumor. Each ablation is a single run. The UPenn clinical table (MGMT, IDH, survival) is in the source release and I did not use it. The time-saved form subtracts the measured 0.0151 s of compute from a reading time you supply. It is not a measured saving.
 
 ## References
 
