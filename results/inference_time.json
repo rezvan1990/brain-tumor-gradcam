@@ -1,0 +1,15 @@
+{
+  "not_for_clinical_use": true,
+  "what_was_timed": "Wall clock around Predictor.predict on 20 tumor slices already resized and z-scored in data/cache. Includes the U-Net, the classifier, and Grad-CAM / Grad-CAM++. Excludes PNG encoding, the review database, and alerts. Weights are outputs/seg_all.pt and outputs/classifier.pt from the reported training run.",
+  "device": "cpu",
+  "python": "3.12.3",
+  "torch": "2.15.0+cpu",
+  "threads": 4,
+  "n_slices": 20,
+  "warmup_slices": 3,
+  "median_seconds": 0.015073340000071767,
+  "mean_seconds": 0.01528832204999162,
+  "min_seconds": 0.013994119000017236,
+  "max_seconds": 0.016488226000547,
+  "median_model_seconds": 0.01237384150044818
+}

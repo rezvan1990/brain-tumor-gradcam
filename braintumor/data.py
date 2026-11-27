@@ -10,13 +10,13 @@ from pathlib import Path
 import nibabel as nib
 import numpy as np
 import torch
-from tqdm import tqdm
 import torch.nn.functional as F
 from huggingface_hub import snapshot_download
 from torch.utils.data import Dataset
+from tqdm import tqdm
 
-from braintumor.constants import FILE_KEYS, MODALITIES
 from braintumor.config import Config
+from braintumor.constants import FILE_KEYS, MODALITIES
 
 
 def remap_seg(seg: np.ndarray) -> np.ndarray:

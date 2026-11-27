@@ -1,0 +1,39 @@
+# Research demo. Mount the local checkpoints; they are not in the image.
+# Not for clinical use.
+
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      CHECKPOINT_DIR: /models
+      REVIEW_DB: /data/reviews.sqlite
+      ALERT_LOG_PATH: /data/alerts.log
+      FLAG_TUMOR_FRACTION: ${FLAG_TUMOR_FRACTION:-0.05}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      ALERT_SMTP_HOST: ${ALERT_SMTP_HOST:-}
+      ALERT_SMTP_PORT: ${ALERT_SMTP_PORT:-25}
+      ALERT_SMTP_USER: ${ALERT_SMTP_USER:-}
+      ALERT_SMTP_PASSWORD: ${ALERT_SMTP_PASSWORD:-}
+      ALERT_SMTP_STARTTLS: ${ALERT_SMTP_STARTTLS:-0}
+      ALERT_EMAIL_FROM: ${ALERT_EMAIL_FROM:-}
+      ALERT_EMAIL_TO: ${ALERT_EMAIL_TO:-}
+    volumes:
+      - ./outputs:/models:ro
+      - reviewdata:/data
+
+  dashboard:
+    build: .
+    command: streamlit run dashboard.py --server.address 0.0.0.0 --server.port 8501
+    ports:
+      - "8501:8501"
+    environment:
+      REVIEW_DB: /data/reviews.sqlite
+    volumes:
+      - reviewdata:/data
+    depends_on:
+      - api
+
+volumes:
+  reviewdata:

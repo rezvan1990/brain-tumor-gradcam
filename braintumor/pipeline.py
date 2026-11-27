@@ -29,7 +29,7 @@ from braintumor.engine import (
     train_classifier,
     train_segmentation,
 )
-from braintumor.figures import save_figures, _brain, _gray
+from braintumor.figures import _brain, _gray, save_figures
 from braintumor.losses import SegLoss, class_weights_from_masks
 from braintumor.metrics import average_explanation, explanation_scores
 from braintumor.models import SliceClassifier, UNet

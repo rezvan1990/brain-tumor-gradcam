@@ -17,3 +17,14 @@ REGIONS = {
 }
 
 REGION_ORDER = ("WT", "TC", "ET", "NCR", "ED")
+
+NOT_FOR_CLINICAL_USE = (
+    "Not for clinical use. Research demo only. Do not use for diagnosis, "
+    "prognosis, or treatment decisions."
+)
+
+# UPenn-GBM voxels are 1 mm. The network sees a 128 resize of the 240 in-plane grid.
+DEFAULT_SPACING_MM = 240 / 128
+DEFAULT_THICKNESS_MM = 1.0
+# Review-queue cutoff, not a tuned or clinical threshold.
+DEFAULT_FLAG_TUMOR_FRACTION = 0.05

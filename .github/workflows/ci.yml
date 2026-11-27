@@ -1,0 +1,27 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-serve.txt
+          pip install ruff==0.17.6
+      - name: Lint
+        run: ruff check .
+      - name: Tests on synthetic data
+        run: pytest -q
+        env:
+          CHECKPOINT_DIR: /tmp/no-checkpoints-in-ci
+          REVIEW_DB: /tmp/ci-reviews.sqlite
+          ALERT_LOG_PATH: /tmp/ci-alerts.log
