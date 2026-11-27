@@ -1,0 +1,35 @@
+# Reported run uses this file with no CLI overrides.
+seed: 42
+hf_repo: MedOtter/UPENN-GBM
+data_dir: data/upenn-gbm
+cache_dir: data/cache
+output_dir: outputs
+results_dir: results
+assets_dir: assets
+
+# null = every baseline scan that has an expert mask (147 in this mirror).
+max_patients: null
+image_size: 128
+tumor_stride: 2
+min_tumor_pixels: 40
+negatives_per_patient: 2
+negative_margin: 2
+min_brain_pixels: 4000
+train_fraction: 0.70
+val_fraction: 0.15
+
+seg_epochs: 10
+seg_batch_size: 8
+seg_lr: 0.001
+seg_weight_decay: 0.0001
+seg_base_channels: 16
+seg_patience: 3
+
+clf_epochs: 8
+clf_batch_size: 32
+clf_lr: 0.001
+clf_weight_decay: 0.0001
+clf_patience: 3
+
+num_threads: 4
+run_ablation: true
